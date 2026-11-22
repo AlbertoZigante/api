@@ -3,7 +3,8 @@ from typing import Annotated, Literal
 from pydantic import ConfigDict, Field
 
 from .base import CamelModel
-from .limits import MAX_DIM_MM, MAX_LIST, MAX_PANELS, MAX_STR, MAX_THICKNESS_MM
+from .limits import MAX_DIM_MM, MAX_LIST, MAX_STR, MAX_THICKNESS_MM
+from .panels import PanelSet
 
 ShortStr = Annotated[str, Field(max_length=MAX_STR)]
 Dim = Annotated[float, Field(gt=0, le=MAX_DIM_MM)]
@@ -11,7 +12,8 @@ Thickness = Annotated[float, Field(gt=0, le=MAX_THICKNESS_MM)]
 
 
 class Panel(CamelModel):
-    """A RESOLVED panel (output of the modeller's resolveConstraints)."""
+    """INTERNAL input of the BOM / nesting engines: a panel whose size the SERVER computed (never a request body).
+    Built by services.bom.panels_for_bom from the raw graph + the server-side resolver."""
 
     model_config = CamelModel.model_config | ConfigDict(extra="ignore")
 
@@ -33,8 +35,8 @@ class Panel(CamelModel):
     is_drawer_box_panel: bool = False
 
 
-class BomRequest(CamelModel):
-    panels: Annotated[list[Panel], Field(max_length=MAX_PANELS)]
+class BomRequest(PanelSet):
+    """RAW panel graph, like the rules chain: the server resolves it itself (sizes are never taken from the client)."""
 
 
 class BomRow(CamelModel):

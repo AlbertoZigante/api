@@ -618,10 +618,11 @@
         "type": "object"
       },
       "BomRequest": {
+        "description": "RAW panel graph, like the rules chain: the server resolves it itself (sizes are never taken from the client).",
         "properties": {
           "panels": {
             "items": {
-              "$ref": "#/components/schemas/Panel"
+              "$ref": "#/components/schemas/RawPanelNode"
             },
             "maxItems": 500,
             "title": "Panels",
@@ -1826,6 +1827,7 @@
         "type": "object"
       },
       "NestingRequest": {
+        "description": "RAW panel graph + options (see BomRequest): sizes come from the server-side resolver.",
         "properties": {
           "options": {
             "$ref": "#/components/schemas/NestingOptions",
@@ -1835,7 +1837,7 @@
           },
           "panels": {
             "items": {
-              "$ref": "#/components/schemas/Panel"
+              "$ref": "#/components/schemas/RawPanelNode"
             },
             "maxItems": 500,
             "title": "Panels",
@@ -1870,136 +1872,6 @@
           "summary"
         ],
         "title": "NestingResponse",
-        "type": "object"
-      },
-      "Panel": {
-        "description": "A RESOLVED panel (output of the modeller's resolveConstraints).",
-        "properties": {
-          "bandedEdges": {
-            "default": [],
-            "items": {
-              "maxLength": 200,
-              "type": "string"
-            },
-            "maxItems": 64,
-            "title": "Bandededges",
-            "type": "array"
-          },
-          "boxGroupId": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Boxgroupid"
-          },
-          "groupId": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Groupid"
-          },
-          "height": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 5000.0,
-            "title": "Height",
-            "type": "number"
-          },
-          "id": {
-            "maxLength": 200,
-            "title": "Id",
-            "type": "string"
-          },
-          "isBoxPanel": {
-            "default": false,
-            "title": "Isboxpanel",
-            "type": "boolean"
-          },
-          "isDoor": {
-            "default": false,
-            "title": "Isdoor",
-            "type": "boolean"
-          },
-          "isDrawerBoxPanel": {
-            "default": false,
-            "title": "Isdrawerboxpanel",
-            "type": "boolean"
-          },
-          "isDrawerFront": {
-            "default": false,
-            "title": "Isdrawerfront",
-            "type": "boolean"
-          },
-          "isLeg": {
-            "default": false,
-            "title": "Isleg",
-            "type": "boolean"
-          },
-          "isPlinthPanel": {
-            "default": false,
-            "title": "Isplinthpanel",
-            "type": "boolean"
-          },
-          "material": {
-            "maxLength": 200,
-            "title": "Material",
-            "type": "string"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "pieceCode": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Piececode"
-          },
-          "thickness": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 100.0,
-            "title": "Thickness",
-            "type": "number"
-          },
-          "width": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 5000.0,
-            "title": "Width",
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "width",
-          "height",
-          "thickness",
-          "material"
-        ],
-        "title": "Panel",
         "type": "object"
       },
       "PanelSet": {
@@ -3344,6 +3216,7 @@
     },
     "/v1/bom": {
       "post": {
+        "description": "RAW graph -> server-side resolve -> BOM. Client-supplied sizes are never used.",
         "operationId": "bom_v1_bom_post",
         "parameters": [
           {

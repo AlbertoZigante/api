@@ -7,4 +7,4 @@ can be invalidated.
 """
 
 RULES_VERSION = "0.4.0"
-CONTRACT_VERSION = "1"  # bump on any breaking change of request/response schemas
+CONTRACT_VERSION = "2"  # bump on any breaking change of request/response schemas

@@ -3,8 +3,8 @@ from typing import Annotated
 from pydantic import Field
 
 from .base import CamelModel
-from .bom import BomResponse, Panel
-from .limits import MAX_PANELS
+from .bom import BomResponse
+from .panels import PanelSet
 
 
 class NestingOptions(CamelModel):
@@ -12,8 +12,9 @@ class NestingOptions(CamelModel):
     edge_banding_margin_mm: Annotated[float, Field(ge=0, le=20)] = 1
 
 
-class NestingRequest(CamelModel):
-    panels: Annotated[list[Panel], Field(max_length=MAX_PANELS)]
+class NestingRequest(PanelSet):
+    """RAW panel graph + options (see BomRequest): sizes come from the server-side resolver."""
+
     options: NestingOptions = NestingOptions()
 
 

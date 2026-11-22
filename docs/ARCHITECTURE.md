@@ -7,6 +7,7 @@
 | Owns | 3D scene, constraint resolver (`snap.js`), live joint detection for snapping, clearance checks, validator, quotes, spacing, PDF / manual rendering, i18n | BOM, nesting, constraint resolution, joints, hardware plan, assembly plan (sequence, tools, ergonomics), catalog, auth, limits |
 | Trust | never trusted: the server re-resolves the RAW graph and re-detects joints itself | trusts nothing the client sends beyond the raw panels |
 
+Every plan comes from the RAW graph, including BOM and nesting since contract 2 (`app/services/bom.py panels_for_bom`: server-side resolve, hidden panels skipped, sizes outside the limits -> 422). `isBoxPanel` / `boxGroupId` are deliberately NOT forwarded to the BOM, to keep the cut-list labels identical to what the modeller produced before (forwarding them would be a rule change: bump `RULES_VERSION`, `update_golden`).
 The browser sends only RAW panels (`POST` body `{panels: [...]}`, mm); every plan comes back computed. Nothing about hardware,
 assembly order, tools or ergonomics exists in the client bundle (`npm run test:bundle` fails if it does).
 The few duplicated rules left in the client (`engine/hardware.js`: hinge / connector selection for *live clearance*) are listed

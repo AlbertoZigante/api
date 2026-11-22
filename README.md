@@ -19,12 +19,12 @@ Docs: http://localhost:8000/docs
 |---|---|---|
 | GET | `/health` | liveness |
 | GET | `/v1/catalog/materials` | material catalog (replaces `public/data/materials.csv`) |
-| POST | `/v1/bom` | `{panels:[resolved panels]}` → `{rows, materialSummary}` |
-| POST | `/v1/nesting` | `{panels, options}` → `{bom, results, summary}` |
+| POST | `/v1/bom` | RAW `{panels}` → resolved server-side → `{rows, materialSummary}` (contract 2) |
+| POST | `/v1/nesting` | RAW `{panels, options}` → resolved server-side → `{bom, results, summary}` (contract 2) |
 | GET | `/v1/version` | `{apiVersion, rulesVersion, contractVersion}` |
 | POST | `/v1/joints` | RAW `{panels}` → joints + collisions + feature joints (door hinges, drawer slides) — see `docs/JOINTS.md` |
 | POST | `/v1/hardware-plan` | RAW `{panels}` → hinges / runners / fasteners + `unmatched` — see `docs/HARDWARE.md` |
-| POST | `/v1/assembly` | RAW `{panels}` → ordered steps + clusters + tools (**501: contract only**) |
+| POST | `/v1/assembly` | RAW `{panels}` → ordered steps + clusters + tools — see `docs/ASSEMBLY.md` |
 
 Every response carries `X-Rules-Version`. Errors are always `{"code": "<stable>", "detail": ...}`
 (`invalid_api_key` 401, `validation_error` 422, `payload_too_large` 413, `not_implemented` 501).

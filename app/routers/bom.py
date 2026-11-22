@@ -5,14 +5,13 @@ from ..deps import get_catalog
 from ..ratelimit import rate_limit
 from ..schemas.bom import BomRequest, BomResponse
 from ..schemas.catalog import Material
-from ..services.bom import compute_bom, compute_material_summary
+from ..services.bom import compute_bom, compute_material_summary, panels_for_bom
 
 router = APIRouter(prefix="/v1", tags=["bom"], dependencies=[Depends(require_auth), Depends(rate_limit)])
 
 
 @router.post("/bom", response_model=BomResponse)
 def bom(req: BomRequest, catalog: list[Material] = Depends(get_catalog)):
-    return BomResponse(
-        rows=compute_bom(req.panels, catalog),
-        material_summary=compute_material_summary(req.panels),
-    )
+    """RAW graph -> server-side resolve -> BOM. Client-supplied sizes are never used."""
+    panels = panels_for_bom(req.panels)
+    return BomResponse(rows=compute_bom(panels, catalog), material_summary=compute_material_summary(panels))

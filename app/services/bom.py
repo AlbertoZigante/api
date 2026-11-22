@@ -1,9 +1,44 @@
 """BOM / cut list. Port of modeller src/engine/bom.js (stateless, pure)."""
+from pydantic import ValidationError
+
+from ..errors import ApiError
 from ..schemas.bom import BomRow, MaterialSummaryRow, Panel
 from ..schemas.catalog import Material
+from ..schemas.panels import RawPanelNode
+from .resolve import resolve_constraints
 
 MM2_TO_M2 = 1 / 1_000_000
 EDGE_BANDING_LENGTH_FIELD = {"right": "height", "left": "height", "top": "width", "bottom": "width"}
+
+
+def panels_for_bom(raw: list[RawPanelNode]) -> list[Panel]:
+    """TRUST BOUNDARY of /v1/bom and /v1/nesting. The client sends the RAW graph; sizes come from the server-side
+    resolver, labels / flags / banding from the validated raw nodes. Hidden panels are not part of the cut list (the
+    modeller used to filter them before sending). Resolved sizes that fall outside the physical limits (a constraint
+    stretching a panel to 50 m, say) are a 422, never a 500 and never an oversized BOM."""
+    resolved = {r["id"]: r for r in resolve_constraints(raw)}
+    out: list[Panel] = []
+    for index, node in enumerate(raw):
+        if node.hidden:
+            continue
+        r = resolved[node.id]
+        try:
+            out.append(Panel(
+                id=node.id, name=node.name, piece_code=node.piece_code,
+                width=r["width"], height=r["height"], thickness=r["thickness"], material=node.material,
+                banded_edges=node.banded_edges, group_id=node.group_id or None,
+                # PARITY: the modeller never forwarded isBoxPanel / boxGroupId to the BOM (its resolved copy lost them),
+                # so cut-list labels are 'Group N', not 'Box N'. Forwarding them would be a rule change (RULES_VERSION
+                # bump + update_golden), not a refactor: see docs/BOM_TRUST.md.
+                is_door=node.is_door, is_plinth_panel=node.is_plinth_panel, is_leg=node.is_leg,
+                is_drawer_front=node.is_drawer_front,
+                is_drawer_box_panel=node.is_drawer_box_panel,
+            ))
+        except ValidationError:
+            raise ApiError(422, "validation_error",
+                           [{"loc": ["panels", str(index)], "msg": "resolved size is outside the allowed limits",
+                             "type": "value_error"}]) from None
+    return out
 
 
 def _entry(catalog: list[Material], name: str) -> Material | None:

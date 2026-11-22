@@ -10,7 +10,7 @@ from ..ratelimit import rate_limit, rate_limit_heavy
 from ..schemas.bom import BomResponse
 from ..schemas.catalog import Material
 from ..schemas.nesting import NestingRequest, NestingResponse
-from ..services.bom import compute_bom, compute_material_summary
+from ..services.bom import compute_bom, compute_material_summary, panels_for_bom
 from ..services.nesting import NestingTimeout, summarize
 
 router = APIRouter(prefix="/v1", tags=["nesting"], dependencies=[Depends(require_auth), Depends(rate_limit)])
@@ -31,7 +31,8 @@ async def nesting(
             503, "busy", "Too many nesting requests in progress; retry shortly", headers={"Retry-After": "1"}
         )
     try:
-        rows = compute_bom(req.panels, catalog)
+        panels = panels_for_bom(req.panels)  # raw graph -> server-side resolve (sizes are never the client's)
+        rows = compute_bom(panels, catalog)
         try:
             results = await request.app.state.nesting_runner.run(
                 rows, catalog, req.options.kerf_mm, req.options.edge_banding_margin_mm, settings.nesting_timeout_s)
@@ -41,7 +42,7 @@ async def nesting(
         except NestingTimeout:
             raise ApiError(503, "nesting_timeout", f"Nesting exceeded {settings.nesting_timeout_s:g}s") from None
         return NestingResponse(
-            bom=BomResponse(rows=rows, material_summary=compute_material_summary(req.panels)),
+            bom=BomResponse(rows=rows, material_summary=compute_material_summary(panels)),
             results=results,
             summary=summarize(results, catalog),
         )

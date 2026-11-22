@@ -40,8 +40,8 @@ OVERLOAD_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 
 class ApiError(Exception):
-    def __init__(self, status_code: int, code: str, detail: str = "", headers: dict[str, str] | None = None) -> None:
-        super().__init__(detail or code)
+    def __init__(self, status_code: int, code: str, detail: Any = "", headers: dict[str, str] | None = None) -> None:
+        super().__init__(str(detail or code))
         self.status_code = status_code
         self.code = code
         self.detail = detail or code

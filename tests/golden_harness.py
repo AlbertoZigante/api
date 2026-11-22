@@ -125,9 +125,19 @@ def _raw(design: str) -> dict:
     return {"panels": load(design, "raw")}
 
 
+# What the modeller re-attached to its resolved panels at runtime (renderAllInner) but the frozen golden panels.json
+# never carried. The frozen legacy BOM / nesting were produced WITHOUT them, so parity is checked on the raw graph
+# minus these; that they DO count (as they did live) is covered by tests/test_bom_trust.py.
+_RUNTIME_ONLY = ("pieceCode", "isLeg", "isPlinthPanel", "isDrawerFront", "isDrawerBoxPanel", "isDoor")
+
+
+def _raw_without_codes(design: str) -> dict:
+    return {"panels": [{k: v for k, v in n.items() if k not in _RUNTIME_ONLY} for n in load(design, "raw")]}
+
+
 STAGES: dict[str, Stage] = {s.name: s for s in [
-    Stage("bom", "legacyBom", _post("/v1/bom", lambda d: {"panels": load(d, "panels")}), abs_tol=1e-6),
-    Stage("nesting", "legacyNesting", _post("/v1/nesting", lambda d: {"panels": load(d, "panels"), "options": {}}), abs_tol=1e-6),
+    Stage("bom", "legacyBom", _post("/v1/bom", _raw_without_codes), abs_tol=1e-6),
+    Stage("nesting", "legacyNesting", _post("/v1/nesting", lambda d: {**_raw_without_codes(d), "options": {}}), abs_tol=1e-6),
     Stage("resolved", "resolved", _resolve),
     Stage("joints", "joints", _joints_part("joints")),
     Stage("featureJoints", "featureJoints", _joints_part("featureJoints")),

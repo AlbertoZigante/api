@@ -12,11 +12,11 @@ def test_materials(client):
 
 
 def test_bom_camel_case_roundtrip(client):
-    body = {"panels": [panel("A", 400, 700, groupId="g", isBoxPanel=True, bandedEdges=["left"])]}
+    body = {"panels": [panel("A", 400, 700, groupId="g", bandedEdges=["left"])]}
     r = client.post("/v1/bom", json=body)
     assert r.status_code == 200
     row = r.json()["rows"][0]
-    assert row["widthMm"] == 400 and row["assembly"] == "Box 1" and row["bandedEdgesLabel"] == "L"
+    assert row["widthMm"] == 400 and row["assembly"] == "Group 1" and row["bandedEdgesLabel"] == "L"
 
 
 def test_nesting(client):
@@ -31,14 +31,21 @@ def test_bad_payload_422(client):
     assert client.post("/v1/bom", json={"panels": [{"id": "x"}]}).status_code == 422
 
 
-def test_bom_assembly_kind_and_index(client):
-    body = {"panels": [
-        panel("A", 400, 700, groupId="g1", isBoxPanel=True),
-        panel("B", 300, 200, groupId="g2", isDrawerFront=True),
-        panel("C", 100, 100, groupId="g3"),
-        panel("D", 50, 50),
-    ]}
-    rows = {r["pieceNames"][0]: r for r in client.post("/v1/bom", json=body).json()["rows"]}
+def test_bom_assembly_kind_and_index(catalog):
+    # service level: the endpoint takes the RAW graph now; the labelling RULE (box / drawer / group / none) is unchanged
+    from app.schemas.bom import Panel
+    from app.services.bom import compute_bom
+
+    def p(id, w, h, **kw):
+        return Panel(id=id, name=id, width=w, height=h, thickness=18, material="Melamine White 18mm", **kw)
+
+    out = compute_bom([
+        p("A", 400, 700, group_id="g1", is_box_panel=True),
+        p("B", 300, 200, group_id="g2", is_drawer_front=True),
+        p("C", 100, 100, group_id="g3"),
+        p("D", 50, 50),
+    ], catalog)
+    rows = {r.piece_names[0]: {"assemblyKind": r.assembly_kind, "assemblyIndex": r.assembly_index, "assembly": r.assembly} for r in out}
     assert (rows["A"]["assemblyKind"], rows["A"]["assemblyIndex"], rows["A"]["assembly"]) == ("box", 1, "Box 1")
     assert (rows["B"]["assemblyKind"], rows["B"]["assemblyIndex"]) == ("drawer", 1)
     assert (rows["C"]["assemblyKind"], rows["C"]["assemblyIndex"]) == ("group", 1)
