@@ -77,6 +77,18 @@ def validate_settings(settings: Settings) -> None:
     if settings.is_production and not settings.api_key_set and cfg is None:
         raise RuntimeError(
             "ENV=production requires API_KEYS and / or JWT_SECRET / JWT_PUBLIC_KEY (refusing to run open)")
+    provider = settings.auth_provider.strip().lower()
+    if provider not in ("none", "local"):
+        raise RuntimeError(f"AUTH_PROVIDER must be 'none' or 'local', got {settings.auth_provider!r}")
+    if provider == "local":
+        if settings.is_production:
+            raise RuntimeError("AUTH_PROVIDER=local is for development only (refusing to run it with ENV=production)")
+        if cfg is None or settings.jwt_algorithm_list != ["HS256"] or not settings.jwt_secret:
+            raise RuntimeError("AUTH_PROVIDER=local needs JWT_SECRET (>= 32 chars) and JWT_ALGORITHMS=HS256")
+        if not settings.local_user_map:
+            raise RuntimeError("AUTH_PROVIDER=local needs LOCAL_USERS (\"name:password,name2:password2\")")
+    if settings.user_auth_required and cfg is None:
+        raise RuntimeError("USER_AUTH_REQUIRED=true needs JWT_SECRET / JWT_PUBLIC_KEY to verify user tokens")
 
 
 def client_ip(request: Request) -> str:
@@ -143,15 +155,15 @@ def _authenticate(request: Request, x_api_key: str | None, authorization: str | 
     raise ApiError(401, "invalid_api_key", "Invalid or missing API key", headers=_challenge())
 
 
-def require_auth(
-    request: Request,
-    x_api_key: str | None = Header(default=None),
-    authorization: str | None = Header(default=None),
-    settings: Settings = Depends(get_settings),
-) -> Principal:
-    """Router-level dependency of every /v1 route. Stores the principal on the request (limits + logs read it)."""
+def _gate(request: Request, x_api_key: str | None, authorization: str | None, settings: Settings,
+          *, need_user: bool, public_without_credentials: bool) -> Principal:
     try:
-        principal = _authenticate(request, x_api_key, authorization, settings)
+        if public_without_credentials and authorization is None and x_api_key is None:
+            principal = Principal("anonymous", client_ip(request))
+        else:
+            principal = _authenticate(request, x_api_key, authorization, settings)
+            if need_user and principal.kind != "user":
+                raise ApiError(401, "unauthorized", "Sign-in required", headers=_challenge())
     except ApiError as exc:
         request.state.auth_error = exc.code
         if not auth_failure_allowed(client_ip(request), settings.auth_fail_limit):
@@ -160,3 +172,28 @@ def require_auth(
         raise
     request.state.principal = principal
     return principal
+
+
+def require_auth(
+    request: Request,
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+    settings: Settings = Depends(get_settings),
+) -> Principal:
+    """Router-level dependency of every SERVICE route (BOM, nesting, joints, hardware plan, assembly). Stores the
+    principal on the request (limits + logs read it). With USER_AUTH_REQUIRED the caller must be a signed-in USER."""
+    return _gate(request, x_api_key, authorization, settings, need_user=settings.user_auth_required,
+                 public_without_credentials=False)
+
+
+def require_gate(
+    request: Request,
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+    settings: Settings = Depends(get_settings),
+) -> Principal:
+    """Dependency of the PUBLIC data (material catalog): the modeller is free to use. With USER_AUTH_REQUIRED and no
+    beta API-key gate it needs no credential at all (still rate limited per IP); a PRESENTED credential must be
+    valid."""
+    public = settings.user_auth_required and not settings.api_key_set
+    return _gate(request, x_api_key, authorization, settings, need_user=False, public_without_credentials=public)

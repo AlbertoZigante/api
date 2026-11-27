@@ -26,7 +26,10 @@ class ErrorBody(CamelModel):
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {
         "model": ErrorBody,
-        "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired",
+        "description": (
+            "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
+            " | code=invalid_credentials"
+        ),
     },
     413: {"model": ErrorBody, "description": "code=payload_too_large"},
     422: {"model": ErrorBody, "description": "code=validation_error"},

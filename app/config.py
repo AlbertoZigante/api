@@ -4,7 +4,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # env_ignore_empty: "DOCS_ENABLED=" (a blank line in .env, as in .env.example) means "not set", not "an empty bool"
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     env: str = "development"
     cors_origins: str = "http://localhost:5173,http://localhost:4321"
@@ -17,6 +18,17 @@ class Settings(BaseSettings):
     jwt_audience: str = ""  # required `aud` when set
     jwt_issuer: str = ""  # required `iss` when set
     jwt_leeway_s: int = 10  # clock skew tolerated on exp / nbf / iat
+
+    # USER SIGN-IN. The API only ever VERIFIES bearer tokens (JWT_* above); who ISSUES them is pluggable:
+    #   AUTH_PROVIDER=none   tokens come from an external identity service (Supabase / Auth0 / ...), no login here
+    #   AUTH_PROVIDER=local  development only: POST /v1/auth/login checks LOCAL_USERS and signs an HS256 token with
+    #                        JWT_SECRET (refused when ENV=production)
+    # USER_AUTH_REQUIRED=true: every service endpoint (BOM, nesting, joints, hardware plan, assembly) needs a USER
+    # token; an API key alone is not enough. The material catalog stays public, so the modeller itself is free to use.
+    auth_provider: str = "none"
+    local_users: str = ""  # "alberto:pw1,demo:pw2" (local provider only, plaintext is fine for local tests)
+    token_ttl_s: int = 3600  # lifetime of a token issued by the local provider
+    user_auth_required: bool = False
 
     # Rate limits (slowapi / limits syntax: "60/minute", "5/second"). Keyed by user, API key or IP.
     rate_limit: str = "60/minute"  # all /v1 calls of one caller together
@@ -46,6 +58,15 @@ class Settings(BaseSettings):
     @property
     def jwt_algorithm_list(self) -> list[str]:
         return [a.strip() for a in self.jwt_algorithms.split(",") if a.strip()]
+
+    @property
+    def local_user_map(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for item in self.local_users.split(","):
+            name, sep, password = item.strip().partition(":")
+            if sep and name.strip() and password:
+                out[name.strip()] = password
+        return out
 
     @property
     def api_key_set(self) -> set[str]:

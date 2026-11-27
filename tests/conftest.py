@@ -3,6 +3,12 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import Settings
+
+# The tests never read a developer's .env (it holds local sign-in, plans, limits...): they run on defaults plus the
+# variables set below.
+Settings.model_config["env_file"] = None
+
 # Tests must NOT depend on a developer's local .env: an API_KEYS there would turn auth on and every
 # request would answer 401. Env vars beat .env in pydantic-settings, so force auth OFF before the app
 # is imported; the tests that exercise auth enable it explicitly (dependency_overrides).

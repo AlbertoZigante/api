@@ -11,6 +11,7 @@ from .errors import ERROR_RESPONSES, install_error_handlers
 from .logs import configure_logging
 from .middleware import AccessLogMiddleware, BodySizeLimitMiddleware, RulesVersionMiddleware
 from .nesting_runner import NestingRunner
+from .routers import auth as auth_router
 from .routers import bom, catalog, engine, health, meta, nesting
 
 API_VERSION = "0.1.0"
@@ -49,7 +50,9 @@ def create_app() -> FastAPI:
         expose_headers=["X-Rules-Version", "ETag", "Retry-After", "X-Request-ID"],
     )
     app.add_middleware(AccessLogMiddleware)  # outermost: logs every response, CORS preflights included
-    for r in (health.router, meta.router, catalog.router, bom.router, nesting.router, engine.router):
+    routers = (health.router, meta.router, auth_router.router, catalog.router, bom.router, nesting.router,
+               engine.router)
+    for r in routers:
         app.include_router(r)
     return app
 

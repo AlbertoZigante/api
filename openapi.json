@@ -617,6 +617,33 @@
         "title": "AssemblyStep",
         "type": "object"
       },
+      "AuthConfig": {
+        "properties": {
+          "loginAvailable": {
+            "title": "Loginavailable",
+            "type": "boolean"
+          },
+          "loginRequired": {
+            "title": "Loginrequired",
+            "type": "boolean"
+          },
+          "provider": {
+            "enum": [
+              "none",
+              "local"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "loginAvailable",
+          "loginRequired"
+        ],
+        "title": "AuthConfig",
+        "type": "object"
+      },
       "BomRequest": {
         "description": "RAW panel graph, like the rules chain: the server resolves it itself (sizes are never taken from the client).",
         "properties": {
@@ -1534,6 +1561,56 @@
         "title": "JointsResponse",
         "type": "object"
       },
+      "LoginRequest": {
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginResponse": {
+        "properties": {
+          "accessToken": {
+            "title": "Accesstoken",
+            "type": "string"
+          },
+          "expiresIn": {
+            "title": "Expiresin",
+            "type": "integer"
+          },
+          "tokenType": {
+            "const": "Bearer",
+            "default": "Bearer",
+            "title": "Tokentype",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/SessionUser"
+          }
+        },
+        "required": [
+          "accessToken",
+          "expiresIn",
+          "user"
+        ],
+        "title": "LoginResponse",
+        "type": "object"
+      },
       "Material": {
         "properties": {
           "edgeBandingPricePerM": {
@@ -1685,6 +1762,29 @@
           "areaM2"
         ],
         "title": "MaterialSummaryRow",
+        "type": "object"
+      },
+      "Me": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "anonymous",
+              "api_key",
+              "user"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "Me",
         "type": "object"
       },
       "NestResult": {
@@ -2687,6 +2787,24 @@
         "title": "Runner",
         "type": "object"
       },
+      "SessionUser": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SessionUser",
+        "type": "object"
+      },
       "Sheet": {
         "properties": {
           "heightMm": {
@@ -3066,7 +3184,7 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
           },
           "413": {
             "content": {
@@ -3172,7 +3290,7 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
           },
           "413": {
             "content": {
@@ -3211,6 +3329,233 @@
         "summary": "Assembly",
         "tags": [
           "rules-chain"
+        ]
+      }
+    },
+    "/v1/auth/config": {
+      "get": {
+        "operationId": "auth_config_v1_auth_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=payload_too_large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=validation_error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=rate_limited (wait Retry-After seconds)"
+          }
+        },
+        "summary": "Auth Config",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "operationId": "login_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=payload_too_large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=validation_error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=rate_limited (wait Retry-After seconds)"
+          }
+        },
+        "summary": "Development login (AUTH_PROVIDER=local)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/me": {
+      "get": {
+        "operationId": "me_v1_auth_me_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=payload_too_large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=validation_error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=rate_limited (wait Retry-After seconds)"
+          }
+        },
+        "summary": "Who the API thinks you are (also validates a stored session)",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -3281,7 +3626,7 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
           },
           "413": {
             "content": {
@@ -3383,7 +3728,7 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
           },
           "413": {
             "content": {
@@ -3489,7 +3834,7 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
           },
           "413": {
             "content": {
@@ -3598,7 +3943,7 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
           },
           "413": {
             "content": {
@@ -3706,7 +4051,7 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
           },
           "413": {
             "content": {
@@ -3777,7 +4122,7 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
           },
           "413": {
             "content": {

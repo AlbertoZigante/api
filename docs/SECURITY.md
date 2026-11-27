@@ -40,3 +40,17 @@ Never bodies, tokens, or keys. Unhandled exceptions: stack trace in the log with
 ## Verification
 `tests/test_auth.py` (41), `tests/test_rate_limit.py` (15), `tests/test_nesting_runner.py` (6 + the existing nesting suite),
 `python scripts/loadtest.py` (CI: fails when `/health` p95 / max or `/v1/bom` p95 exceed their budgets, or a nesting call ends in anything but 200 / 503 / 429).
+
+
+## User sign-in
+
+- The API only VERIFIES bearer tokens (`app/auth.py`); WHO ISSUES them is pluggable (`app/identity.py`).
+- `USER_AUTH_REQUIRED=true`: BOM, nesting, joints, hardware plan and assembly need a USER token (an API key alone is a 401
+  `unauthorized`). The material catalog, `/v1/version` and `/v1/auth/config` stay public, so the modeller itself is free.
+- `AUTH_PROVIDER=local` (development only, refused with `ENV=production`): `POST /v1/auth/login` checks `LOCAL_USERS` and
+  signs an HS256 token with `JWT_SECRET` (`TOKEN_TTL_S`, default 1 h). Failures are generic (`invalid_credentials`) and
+  throttled per IP (`AUTH_FAIL_LIMIT`). Passwords are never logged.
+- `GET /v1/auth/config` tells a client which mode is active; `GET /v1/auth/me` validates a stored session.
+- Real service later: `AUTH_PROVIDER=none` + `USER_AUTH_REQUIRED=true` + `JWT_PUBLIC_KEY` / `JWT_ALGORITHMS` / `JWT_ISSUER` /
+  `JWT_AUDIENCE`. The client signs in against that service and hands the token to the modeller's auth adapter.
+- Not covered yet (needs the real service): registration, password reset, token refresh, revocation, roles / plans.
