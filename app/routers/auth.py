@@ -1,16 +1,19 @@
 """User sign-in surface. The API verifies tokens everywhere else (app/auth.py); this router only tells a client HOW to
 sign in and, with the development provider, performs the login. Who issues tokens is pluggable: app/identity.py."""
+import time
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import Field
 
 from ..auth import Principal, require_auth
 from ..clientip import client_ip
 from ..config import Settings, get_settings
+from ..entitlements import entitlement_for
 from ..errors import ApiError
 from ..identity import get_provider, issue_token
-from ..ratelimit import auth_failure_allowed, rate_limit
+from ..ratelimit import auth_failure_allowed, quota_status, rate_limit
+from ..revocation import get_revocation_store
 from ..schemas.base import CamelModel
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
@@ -41,9 +44,20 @@ class LoginResponse(CamelModel):
     user: SessionUser
 
 
+class QuotaStatus(CamelModel):
+    feature: str
+    limit: int
+    remaining: int
+    resets_in_s: int
+
+
 class Me(CamelModel):
     id: str
     kind: Literal["anonymous", "api_key", "user"]
+    plan: str | None = None  # None while ENTITLEMENTS_ENABLED is off
+    roles: list[str] = []
+    features: list[str] = []
+    quotas: list[QuotaStatus] = []  # daily quotas of the plan with what is left today
 
 
 @router.get("/config", response_model=AuthConfig)
@@ -72,5 +86,29 @@ def login(req: LoginRequest, request: Request, _: None = Depends(rate_limit),
 
 
 @router.get("/me", response_model=Me, summary="Who the API thinks you are (also validates a stored session)")
-def me(principal: Principal = Depends(require_auth), _: None = Depends(rate_limit)) -> Me:
-    return Me(id=principal.id, kind=principal.kind)
+def me(principal: Principal = Depends(require_auth), _: None = Depends(rate_limit),
+       settings: Settings = Depends(get_settings)) -> Me:
+    out = Me(id=principal.id, kind=principal.kind, roles=list(principal.roles))
+    if settings.entitlements_enabled and principal.kind == "user":
+        ent = entitlement_for(principal, settings)
+        out.plan = ent.plan.name
+        out.features = sorted(ent.plan.features)
+        out.quotas = [QuotaStatus(feature=f, limit=lim, remaining=rem, resets_in_s=reset)
+                      for f, spec in sorted(ent.plan.quotas.items())
+                      for lim, rem, reset in [quota_status(spec, f, principal.label)]]
+    return out
+
+
+@router.post("/logout", status_code=204, summary="End this session on the server (the token stops working now)")
+def logout(principal: Principal = Depends(require_auth), settings: Settings = Depends(get_settings)) -> Response:
+    if principal.kind == "user":
+        store = get_revocation_store(settings.revocation_store)
+        try:
+            if principal.jti and principal.exp:
+                store.revoke_token(principal.jti, principal.exp)
+            else:  # a token without an id (external service): end every session of this user issued until now
+                store.revoke_user(principal.id, int(time.time()))
+        except Exception as exc:  # noqa: BLE001
+            raise ApiError(503, "auth_unavailable", "Could not end the session; retry shortly",
+                           headers={"Retry-After": "5"}) from exc
+    return Response(status_code=204)

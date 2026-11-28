@@ -74,6 +74,26 @@ def _hit(spec: str, scope: str, key: str, detail: str) -> None:
         raise ApiError(429, "rate_limited", detail, headers={"Retry-After": str(_retry_after(item, scope, key))})
 
 
+def quota_hit(spec: str, feature: str, key: str) -> None:
+    """One use of a plan quota ("N/day" per user and feature). Same storage and fallback rules as the rate limits."""
+    item = _item(spec)
+    if not _count(item, "quota", feature, key):
+        raise ApiError(429, "quota_exceeded", f"Your plan's quota for {feature} is used up ({spec})",
+                       headers={"Retry-After": str(_retry_after(item, "quota", feature, key))})
+
+
+def quota_status(spec: str, feature: str, key: str) -> tuple[int, int, int]:
+    """(limit, remaining, resets in seconds) without consuming anything."""
+    item = _item(spec)
+    for engine in (limiter.limiter, _fallback):
+        try:
+            stats = engine.get_window_stats(item, "quota", feature, key)
+            return item.amount, max(0, stats.remaining), max(0, math.ceil(stats.reset_time - time.time()))
+        except Exception:  # noqa: BLE001
+            continue
+    return item.amount, item.amount, 0
+
+
 def auth_failure_allowed(ip: str, spec: str) -> bool:
     """Records one failed authentication of `ip`; False once the budget is spent."""
     return _count(_item(spec), "authfail", ip)

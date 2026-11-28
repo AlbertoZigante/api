@@ -1766,6 +1766,14 @@
       },
       "Me": {
         "properties": {
+          "features": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Features",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1778,6 +1786,33 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan"
+          },
+          "quotas": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/QuotaStatus"
+            },
+            "title": "Quotas",
+            "type": "array"
+          },
+          "roles": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
           }
         },
         "required": [
@@ -2138,6 +2173,34 @@
           "z"
         ],
         "title": "Point3",
+        "type": "object"
+      },
+      "QuotaStatus": {
+        "properties": {
+          "feature": {
+            "title": "Feature",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "resetsInS": {
+            "title": "Resetsins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feature",
+          "limit",
+          "remaining",
+          "resetsInS"
+        ],
+        "title": "QuotaStatus",
         "type": "object"
       },
       "RawPanelNode": {
@@ -3184,7 +3247,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -3214,12 +3287,141 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/admin/users/{sub}/revoke": {
+      "post": {
+        "operationId": "revoke_user_v1_admin_users__sub__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sub",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Sub",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=payload_too_large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=validation_error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
+          }
+        },
+        "summary": "End every session of a user (tokens issued up to now stop working)",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -3290,7 +3492,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -3320,10 +3532,20 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
           },
           "501": {
             "description": "Not implemented yet (contract only)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Assembly",
@@ -3354,7 +3576,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -3384,7 +3616,17 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Auth Config",
@@ -3425,7 +3667,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -3455,10 +3707,128 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Development login (AUTH_PROVIDER=local)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "logout_v1_auth_logout_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=payload_too_large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=validation_error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
+          }
+        },
+        "summary": "End this session on the server (the token stops working now)",
         "tags": [
           "auth"
         ]
@@ -3520,7 +3890,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -3550,7 +3930,17 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Who the API thinks you are (also validates a stored session)",
@@ -3626,7 +4016,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -3656,7 +4056,17 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Bom",
@@ -3728,7 +4138,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -3758,7 +4178,17 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Materials",
@@ -3834,7 +4264,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -3864,10 +4304,20 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
           },
           "501": {
             "description": "Not implemented yet (contract only)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Hardware Plan",
@@ -3943,7 +4393,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -3973,10 +4433,20 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
           },
           "501": {
             "description": "Not implemented yet (contract only)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Joints",
@@ -4051,7 +4521,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -4081,7 +4561,7 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -4091,7 +4571,7 @@
                 }
               }
             },
-            "description": "code=busy (retry shortly, see Retry-After) | code=nesting_timeout"
+            "description": "code=busy (retry shortly, see Retry-After) | code=nesting_timeout | code=auth_unavailable"
           }
         },
         "summary": "Nesting",
@@ -4122,7 +4602,17 @@
                 }
               }
             },
-            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials"
+            "description": "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired | code=invalid_credentials | code=token_revoked"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
           "413": {
             "content": {
@@ -4152,7 +4642,17 @@
                 }
               }
             },
-            "description": "code=rate_limited (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=auth_unavailable (cannot verify the session; retry shortly)"
           }
         },
         "summary": "Version",

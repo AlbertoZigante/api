@@ -28,17 +28,21 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
         "model": ErrorBody,
         "description": (
             "code=invalid_api_key | code=unauthorized | code=invalid_token | code=token_expired"
-            " | code=invalid_credentials"
+            " | code=invalid_credentials | code=token_revoked"
         ),
     },
+    403: {"model": ErrorBody,
+          "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"},
     413: {"model": ErrorBody, "description": "code=payload_too_large"},
     422: {"model": ErrorBody, "description": "code=validation_error"},
-    429: {"model": ErrorBody, "description": "code=rate_limited (wait Retry-After seconds)"},
+    429: {"model": ErrorBody, "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"},
+    503: {"model": ErrorBody, "description": "code=auth_unavailable (cannot verify the session; retry shortly)"},
 }
 
 # Documented on the endpoints that can be overloaded / expensive (nesting).
 OVERLOAD_RESPONSES: dict[int | str, dict[str, Any]] = {
-    503: {"model": ErrorBody, "description": "code=busy (retry shortly, see Retry-After) | code=nesting_timeout"},
+    503: {"model": ErrorBody,
+          "description": "code=busy (retry shortly, see Retry-After) | code=nesting_timeout | code=auth_unavailable"},
 }
 
 

@@ -38,6 +38,15 @@ class Settings(BaseSettings):
     # too high lets a client choose its own IP, too low makes every caller look like the proxy.
     trusted_proxy_hops: Annotated[int, Field(ge=0, le=5)] = 0
 
+    # AUTHORIZATION (app/entitlements.py, app/revocation.py). Off by default.
+    entitlements_enabled: bool = False  # plans / quotas on the service endpoints
+    default_plan: str = "free"  # plan of a user whose token carries no (or an unknown) plan
+    # JSON {"plan": {"features": [...], "quotas": {"nesting": "5/day"}}}; empty = built-in free / pro
+    plans_file: str = ""
+    jwt_plan_claim: str = "plan"  # where the plan lives in the token (dotted path ok: app_metadata.plan)
+    jwt_roles_claim: str = "roles"  # list of role names, or one string
+    revocation_store: str = "memory"  # "memory" (one process) | "redis://..." (shared, restart-proof)
+
     # Rate limits (slowapi / limits syntax: "60/minute", "5/second"). Keyed by user, API key or IP.
     rate_limit: str = "60/minute"  # all /v1 calls of one caller together
     rate_limit_heavy: str = "10/minute"  # /v1/nesting on top of the above
@@ -68,12 +77,24 @@ class Settings(BaseSettings):
         return [a.strip() for a in self.jwt_algorithms.split(",") if a.strip()]
 
     @property
+    def local_user_profiles(self) -> dict[str, tuple[str | None, tuple[str, ...]]]:
+        """LOCAL_USERS "name:password[:plan[:role+role]]" -> {name: (plan, roles)}."""
+        out: dict[str, tuple[str | None, tuple[str, ...]]] = {}
+        for item in self.local_users.split(","):
+            parts = item.strip().split(":")
+            if len(parts) >= 2 and parts[0].strip() and parts[1]:
+                plan = parts[2].strip() if len(parts) > 2 and parts[2].strip() else None
+                roles = tuple(r.strip() for r in parts[3].split("+") if r.strip()) if len(parts) > 3 else ()
+                out[parts[0].strip()] = (plan, roles)
+        return out
+
+    @property
     def local_user_map(self) -> dict[str, str]:
         out: dict[str, str] = {}
         for item in self.local_users.split(","):
-            name, sep, password = item.strip().partition(":")
-            if sep and name.strip() and password:
-                out[name.strip()] = password
+            parts = item.strip().split(":")
+            if len(parts) >= 2 and parts[0].strip() and parts[1]:
+                out[parts[0].strip()] = parts[1]
         return out
 
     @property

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from ..auth import require_auth
 from ..config import Settings, get_settings
 from ..deps import get_catalog
+from ..entitlements import require_feature
 from ..errors import OVERLOAD_RESPONSES, ApiError
 from ..ratelimit import rate_limit, rate_limit_heavy
 from ..schemas.bom import BomResponse
@@ -17,7 +18,7 @@ router = APIRouter(prefix="/v1", tags=["nesting"], dependencies=[Depends(require
 
 
 @router.post("/nesting", response_model=NestingResponse, responses=OVERLOAD_RESPONSES,
-             dependencies=[Depends(rate_limit_heavy)])
+             dependencies=[Depends(rate_limit_heavy), Depends(require_feature("nesting"))])
 async def nesting(
     req: NestingRequest,
     request: Request,

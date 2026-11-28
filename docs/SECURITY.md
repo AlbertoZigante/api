@@ -71,3 +71,23 @@ open: it counts per process and logs `rate_limit_storage_failed` once a minute.
 **Proof.** `python scripts/check_limits.py --a URL [--b URL2] --limit N` against running instances (see the script header);
 `scripts/dev/limits-demo.ps1` runs the whole local demonstration. Tests: `tests/test_client_ip.py`, `tests/test_ratelimit_storage.py`
 (set `TEST_REDIS_URL=redis://localhost:6379/15` to include the real-Redis test).
+
+
+## Plans, quotas, roles, revocation
+
+Authentication says WHO; this section says WHAT they may do and lets the server end a session before the token expires.
+
+- **Plan** (`app/entitlements.py`): the signed token carries a plan claim (`JWT_PLAN_CLAIM`); each plan lists the features it
+  includes (`bom`, `joints`, `hardware_plan`, `assembly`, `nesting`). A feature the plan lacks is `403 plan_required`.
+  Unknown or malformed plan claims get `DEFAULT_PLAN`, never more. Plans are built in (`free`, `pro`) or loaded from `PLANS_FILE`.
+- **Quota**: a plan may cap a feature per day (`"nesting": "5/day"`), counted per user in the same storage as the rate limits
+  (Redis when configured). Over the cap: `429 quota_exceeded` with `Retry-After`. `GET /v1/auth/me` shows what is left.
+  A request counts when it is accepted for processing, also if it then fails validation.
+- **Role**: `admin` in the roles claim opens `/v1/admin/*`. No token, no role: administration is never open by default.
+- **Revocation** (`app/revocation.py`): `POST /v1/auth/logout` ends this session; `POST /v1/admin/users/{sub}/revoke` ends every
+  session a user has had so far (a new login works). Checked on every request. If the store is unreachable the request is
+  refused (`503 auth_unavailable`), never allowed. `memory` store = one process; `redis://` is needed with 2+ instances.
+- **Claims are only as fresh as the token**: a plan change reaches the user at their next token (default 1 h); revoke the user to
+  force it now. A real service can also be looked up per request instead: replace `entitlement_for`.
+- **Real identity service later**: set `JWT_PLAN_CLAIM` / `JWT_ROLES_CLAIM` to where it puts them. Nothing else changes.
+- Proof: `python scripts/check_authz.py --api URL`; tests `tests/test_entitlements.py`.

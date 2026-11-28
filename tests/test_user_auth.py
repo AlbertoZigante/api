@@ -104,7 +104,8 @@ def test_me_validates_the_session(client, configure):
     configure(**LOCAL)
     assert client.get("/v1/auth/me").status_code == 401
     token = login(client, "demo", "pw-demo").json()["accessToken"]
-    assert client.get("/v1/auth/me", headers=bearer(token)).json() == {"id": "local:demo", "kind": "user"}
+    me = client.get("/v1/auth/me", headers=bearer(token)).json()
+    assert me["id"] == "local:demo" and me["kind"] == "user" and me["plan"] is None  # entitlements off here
 
 
 def test_without_a_provider_there_is_no_login_and_nothing_changes(client, configure):

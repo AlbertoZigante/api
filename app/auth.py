@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 from dataclasses import dataclass
 
 import jwt
@@ -24,7 +25,9 @@ from fastapi import Depends, Header, Request
 from .clientip import client_ip
 from .config import Settings, get_settings
 from .errors import ApiError
+from .logs import log_event
 from .ratelimit import auth_failure_allowed
+from .revocation import get_revocation_store
 
 SYMMETRIC = frozenset({"HS256", "HS384", "HS512"})
 ASYMMETRIC = frozenset({"RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "PS256", "PS384", "PS512", "EdDSA"})
@@ -36,6 +39,11 @@ MIN_HS_SECRET_CHARS = 32
 class Principal:
     kind: str  # "anonymous" | "api_key" | "user"
     id: str  # ip | sha256 prefix of the key | JWT `sub` — never a secret
+    plan: str | None = None  # user: the plan claim (app/entitlements.py decides what it includes)
+    roles: tuple[str, ...] = ()  # user: the roles claim
+    jti: str | None = None  # user: token id (revocation)
+    iat: int | None = None
+    exp: int | None = None
 
     @property
     def label(self) -> str:
@@ -87,7 +95,18 @@ def validate_settings(settings: Settings) -> None:
         if cfg is None or settings.jwt_algorithm_list != ["HS256"] or not settings.jwt_secret:
             raise RuntimeError("AUTH_PROVIDER=local needs JWT_SECRET (>= 32 chars) and JWT_ALGORITHMS=HS256")
         if not settings.local_user_map:
-            raise RuntimeError("AUTH_PROVIDER=local needs LOCAL_USERS (\"name:password,name2:password2\")")
+            raise RuntimeError("AUTH_PROVIDER=local needs LOCAL_USERS (\"name:password[:plan[:role+role]],...\")")
+        if "." in settings.jwt_plan_claim or "." in settings.jwt_roles_claim:
+            raise RuntimeError("AUTH_PROVIDER=local issues top-level plan / roles claims: no dotted JWT_*_CLAIM")
+    store = settings.revocation_store.strip()
+    if store not in ("", "memory", "memory://") and not store.startswith(("redis://", "rediss://")):
+        raise RuntimeError(f"REVOCATION_STORE must be 'memory' or redis://..., got {settings.revocation_store!r}")
+    from .entitlements import validate_entitlements
+
+    try:
+        validate_entitlements(settings)
+    except (ValueError, OSError) as exc:
+        raise RuntimeError(f"PLANS_FILE / plans are invalid: {exc}") from exc
     if settings.user_auth_required and cfg is None:
         raise RuntimeError("USER_AUTH_REQUIRED=true needs JWT_SECRET / JWT_PUBLIC_KEY to verify user tokens")
 
@@ -120,7 +139,44 @@ def _verify_jwt(token: str, settings: Settings, cfg: JwtConfig) -> Principal:
     sub = claims.get("sub")
     if not isinstance(sub, str) or not sub or len(sub) > 128:
         raise ApiError(401, "invalid_token", "Invalid token", headers=_challenge("invalid_token"))
-    return Principal("user", sub)
+    jti, iat, exp = claims.get("jti"), claims.get("iat"), claims.get("exp")
+    jti = jti if isinstance(jti, str) and 0 < len(jti) <= 128 else None
+    iat = int(iat) if isinstance(iat, (int, float)) and not isinstance(iat, bool) else None
+    exp = int(exp) if isinstance(exp, (int, float)) and not isinstance(exp, bool) else None
+    _check_not_revoked(sub, jti, iat, settings)
+    return Principal("user", sub, plan=_plan_claim(claims, settings), roles=_roles_claim(claims, settings),
+                     jti=jti, iat=iat, exp=exp)
+
+
+def _claim(claims: dict, path: str):
+    value: object = claims
+    for part in path.split("."):
+        if not isinstance(value, dict) or part not in value:
+            return None
+        value = value[part]
+    return value
+
+
+def _plan_claim(claims: dict, settings: Settings) -> str | None:
+    value = _claim(claims, settings.jwt_plan_claim)
+    return value.strip()[:64] if isinstance(value, str) and value.strip() else None
+
+
+def _roles_claim(claims: dict, settings: Settings) -> tuple[str, ...]:
+    value = _claim(claims, settings.jwt_roles_claim)
+    items = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+    return tuple(dict.fromkeys(r.strip().lower()[:32] for r in items[:10] if isinstance(r, str) and r.strip()))
+
+
+def _check_not_revoked(sub: str, jti: str | None, iat: int | None, settings: Settings) -> None:
+    try:
+        revoked = get_revocation_store(settings.revocation_store).is_revoked(sub, jti, iat)
+    except Exception as exc:  # noqa: BLE001 - store down: refuse, never "allow because we could not check"
+        log_event("revocation_store_failed", logging.ERROR, error=type(exc).__name__)
+        raise ApiError(503, "auth_unavailable", "Cannot verify the session right now; retry shortly",
+                       headers={"Retry-After": "5"}) from None
+    if revoked:
+        raise ApiError(401, "token_revoked", "Session ended", headers=_challenge("invalid_token"))
 
 
 def _challenge(error: str | None = None) -> dict[str, str]:
@@ -163,7 +219,7 @@ def _gate(request: Request, x_api_key: str | None, authorization: str | None, se
                 raise ApiError(401, "unauthorized", "Sign-in required", headers=_challenge())
     except ApiError as exc:
         request.state.auth_error = exc.code
-        if not auth_failure_allowed(client_ip(request, settings), settings.auth_fail_limit):
+        if exc.status_code == 401 and not auth_failure_allowed(client_ip(request, settings), settings.auth_fail_limit):
             raise ApiError(429, "rate_limited", "Too many failed authentication attempts",
                            headers={"Retry-After": "60"}) from None
         raise

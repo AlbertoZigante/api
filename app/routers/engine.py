@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends
 
 from ..auth import require_auth
+from ..entitlements import require_feature
 from ..errors import ApiError
 from ..ratelimit import rate_limit
 from ..rules.assembly import build_assembly_plan
@@ -24,7 +25,8 @@ def _not_implemented() -> ApiError:
 
 
 # exclude_unset: a door hinge has no `clearanceMm` at all (only drawer slides do) — the key is absent, not null.
-@router.post("/joints", response_model=JointsResponse, response_model_exclude_unset=True)
+@router.post("/joints", response_model=JointsResponse, response_model_exclude_unset=True,
+             dependencies=[Depends(require_feature("joints"))])
 def joints(req: PanelSet) -> JointsResponse:
     """RAW graph -> server-side resolve -> contact joints + collisions + door-hinge / drawer-slide joints."""
     resolved = resolve_constraints(req.panels)
@@ -35,14 +37,16 @@ def joints(req: PanelSet) -> JointsResponse:
 
 
 # exclude_unset: only fastener `unmatched` entries carry jointId/jointType (absent on hinge/runner entries).
-@router.post("/hardware-plan", response_model=HardwarePlanResponse, response_model_exclude_unset=True)
+@router.post("/hardware-plan", response_model=HardwarePlanResponse, response_model_exclude_unset=True,
+             dependencies=[Depends(require_feature("hardware_plan"))])
 def hardware_plan(req: PanelSet) -> HardwarePlanResponse:
     """RAW graph -> server-side resolve -> joints (server-computed) -> hinges, runners, fasteners + unmatched."""
     return HardwarePlanResponse.model_validate(build_hardware_plan(req.panels, resolve_constraints(req.panels)))
 
 
 # exclude_unset: optional step fields (jointObjects, repeatHardware, completionInstruction...) are absent, not null.
-@router.post("/assembly", response_model=AssemblyResponse, response_model_exclude_unset=True)
+@router.post("/assembly", response_model=AssemblyResponse, response_model_exclude_unset=True,
+             dependencies=[Depends(require_feature("assembly"))])
 def assembly(req: PanelSet) -> AssemblyResponse:
     """RAW graph -> server-side resolve -> joints -> hardware -> ordered steps + clusters + tools."""
     return AssemblyResponse.model_validate(build_assembly_plan(req.panels, resolve_constraints(req.panels)))
