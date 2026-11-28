@@ -1,5 +1,7 @@
 from functools import lru_cache
+from typing import Annotated
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +31,12 @@ class Settings(BaseSettings):
     local_users: str = ""  # "alberto:pw1,demo:pw2" (local provider only, plaintext is fine for local tests)
     token_ttl_s: int = 3600  # lifetime of a token issued by the local provider
     user_auth_required: bool = False
+
+    # Proxies in front of the app that we trust to append to X-Forwarded-For (see app/clientip.py).
+    # 0 = no proxy: the socket peer is the caller (header ignored). 1 = Cloud Run / Render / Fly / Railway.
+    # NEVER a guess:
+    # too high lets a client choose its own IP, too low makes every caller look like the proxy.
+    trusted_proxy_hops: Annotated[int, Field(ge=0, le=5)] = 0
 
     # Rate limits (slowapi / limits syntax: "60/minute", "5/second"). Keyed by user, API key or IP.
     rate_limit: str = "60/minute"  # all /v1 calls of one caller together

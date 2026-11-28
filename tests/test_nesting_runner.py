@@ -26,7 +26,8 @@ def pid_job(rows, catalog, kerf, margin, timeout_s):
 
 
 def die_job(rows, catalog, kerf, margin, timeout_s):
-    os.kill(os.getpid(), signal.SIGKILL)
+    # SIGKILL does not exist on Windows; there os.kill(pid, SIGTERM) is an immediate TerminateProcess, same effect
+    os.kill(os.getpid(), getattr(signal, "SIGKILL", signal.SIGTERM))
 
 
 def body(n=40):

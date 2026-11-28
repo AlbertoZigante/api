@@ -5,7 +5,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
-from ..auth import Principal, client_ip, require_auth
+from ..auth import Principal, require_auth
+from ..clientip import client_ip
 from ..config import Settings, get_settings
 from ..errors import ApiError
 from ..identity import get_provider, issue_token
@@ -61,7 +62,7 @@ def login(req: LoginRequest, request: Request, _: None = Depends(rate_limit),
     identity = provider.authenticate(req.username, req.password)
     if identity is None:
         request.state.auth_error = "invalid_credentials"
-        if not auth_failure_allowed(client_ip(request), settings.auth_fail_limit):
+        if not auth_failure_allowed(client_ip(request, settings), settings.auth_fail_limit):
             raise ApiError(429, "rate_limited", "Too many failed authentication attempts",
                            headers={"Retry-After": "60"})
         raise ApiError(401, "invalid_credentials", "Wrong username or password")  # never says which one

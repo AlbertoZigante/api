@@ -22,8 +22,7 @@ secret), mixed symmetric / asymmetric config refused at startup, short HS secret
 `RATE_LIMIT` (default **60/minute**) is one bucket per caller across all `/v1` routes; `/v1/nesting` also spends `RATE_LIMIT_HEAVY`
 (default 10/minute). Caller = user (`sub`), else API key (hash), else client IP. 429 -> `{code: "rate_limited"}` + `Retry-After`
 (exposed to the browser). Failed authentications do not spend the caller's budget. Counters are **per process**: with several instances use
-`RATE_LIMIT_STORAGE=redis://...`. Behind a proxy the client IP comes from `X-Forwarded-For` (`--proxy-headers`, `FORWARDED_ALLOW_IPS`):
-trust it only when the platform proxy is the sole way in.
+`RATE_LIMIT_STORAGE=redis://...`. Behind a proxy the client IP comes from `X-Forwarded-For` through `TRUSTED_PROXY_HOPS` (see "Client IP and rate-limit storage").
 
 ## Nesting does not starve the server (`app/nesting_runner.py`)
 Nesting is CPU-bound Python. In a thread it holds the GIL and the event loop (health, auth, cheap routes) stalls; in the loadtest
@@ -54,3 +53,21 @@ Never bodies, tokens, or keys. Unhandled exceptions: stack trace in the log with
 - Real service later: `AUTH_PROVIDER=none` + `USER_AUTH_REQUIRED=true` + `JWT_PUBLIC_KEY` / `JWT_ALGORITHMS` / `JWT_ISSUER` /
   `JWT_AUDIENCE`. The client signs in against that service and hands the token to the modeller's auth adapter.
 - Not covered yet (needs the real service): registration, password reset, token refresh, revocation, roles / plans.
+
+
+## Client IP and rate-limit storage
+
+**Client IP (`app/clientip.py`).** The limiter, the login-failure throttle and the access log all use one rule. The app does
+not let uvicorn rewrite the client address (`--no-proxy-headers`): with `FORWARDED_ALLOW_IPS=*` uvicorn takes the LEFT-most
+`X-Forwarded-For` entry, which the client writes itself (measured: a made-up header gave every request a fresh budget and
+defeated the login throttle). The app trusts only the LAST `TRUSTED_PROXY_HOPS` entries, the ones appended by proxies we operate or rent:
+`0` nothing in front (default; header ignored), `1` Cloud Run / Render / Fly / Railway / one load balancer, `2` Cloudflare + platform.
+Set it from the platform's documentation, not by guessing. IPv6 clients share one bucket per /64.
+
+**Counters (`app/ratelimit.py`).** `memory://` counts per process (a restart forgets, N instances = N x the limit). With 2+ instances
+use `RATE_LIMIT_STORAGE=redis://...` (`pip install ".[redis]"`). If Redis fails at runtime the API neither returns 500s nor goes
+open: it counts per process and logs `rate_limit_storage_failed` once a minute.
+
+**Proof.** `python scripts/check_limits.py --a URL [--b URL2] --limit N` against running instances (see the script header);
+`scripts/dev/limits-demo.ps1` runs the whole local demonstration. Tests: `tests/test_client_ip.py`, `tests/test_ratelimit_storage.py`
+(set `TEST_REDIS_URL=redis://localhost:6379/15` to include the real-Redis test).

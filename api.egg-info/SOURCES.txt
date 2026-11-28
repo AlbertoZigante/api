@@ -7,10 +7,12 @@ api.egg-info/requires.txt
 api.egg-info/top_level.txt
 app/__init__.py
 app/auth.py
+app/clientip.py
 app/concurrency.py
 app/config.py
 app/deps.py
 app/errors.py
+app/identity.py
 app/logs.py
 app/main.py
 app/middleware.py
@@ -19,6 +21,7 @@ app/ratelimit.py
 app/catalog/__init__.py
 app/catalog/loader.py
 app/routers/__init__.py
+app/routers/auth.py
 app/routers/bom.py
 app/routers/catalog.py
 app/routers/engine.py
@@ -60,8 +63,10 @@ tests/test_assembly_structured.py
 tests/test_assembly_unit.py
 tests/test_auth.py
 tests/test_bom.py
+tests/test_bom_trust.py
 tests/test_bom_units.py
 tests/test_catalog_etag.py
+tests/test_client_ip.py
 tests/test_collation.py
 tests/test_contract.py
 tests/test_golden.py
@@ -76,4 +81,6 @@ tests/test_nesting_limits.py
 tests/test_nesting_runner.py
 tests/test_openapi_snapshot.py
 tests/test_rate_limit.py
+tests/test_ratelimit_storage.py
 tests/test_resolve_unit.py
+tests/test_user_auth.py

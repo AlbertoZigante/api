@@ -1,6 +1,7 @@
 """Phase 6: guard rails of POST /v1/nesting — deadline, concurrency cap, determinism."""
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -142,7 +143,9 @@ def test_output_is_independent_of_pythonhashseed(design):
     root = Path(__file__).resolve().parent.parent
     digests = {
         subprocess.run([sys.executable, "-c", SNIPPET, str(path)], cwd=root, capture_output=True, text=True,
-                       env={"PYTHONHASHSEED": seed, "PYTHONPATH": str(root), "PATH": ""}, check=True).stdout.strip()
+                       # the whole environment, not a hand-made one: on Windows Python will not even start without
+                       # SYSTEMROOT. Only the hash seed (the point of the test) and the import path are set here.
+                       env={**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": str(root)}, check=True).stdout.strip()
         for seed in ("0", "1", "424242", "random")
     }
     assert len(digests) == 1, f"output depends on hash randomisation: {digests}"

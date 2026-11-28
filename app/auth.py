@@ -21,6 +21,7 @@ from dataclasses import dataclass
 import jwt
 from fastapi import Depends, Header, Request
 
+from .clientip import client_ip
 from .config import Settings, get_settings
 from .errors import ApiError
 from .ratelimit import auth_failure_allowed
@@ -91,10 +92,6 @@ def validate_settings(settings: Settings) -> None:
         raise RuntimeError("USER_AUTH_REQUIRED=true needs JWT_SECRET / JWT_PUBLIC_KEY to verify user tokens")
 
 
-def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
 def _bearer(authorization: str | None) -> str | None:
     if not authorization:
         return None
@@ -141,7 +138,7 @@ def _key_principal(candidate: str, keys: set[str]) -> Principal | None:
 def _authenticate(request: Request, x_api_key: str | None, authorization: str | None, settings: Settings) -> Principal:
     keys, cfg = settings.api_key_set, jwt_config(settings)
     if not keys and cfg is None:
-        return Principal("anonymous", client_ip(request))
+        return Principal("anonymous", client_ip(request, settings))
     bearer = _bearer(authorization)
     if bearer is not None and cfg is not None:
         return _verify_jwt(bearer, settings, cfg)
@@ -159,14 +156,14 @@ def _gate(request: Request, x_api_key: str | None, authorization: str | None, se
           *, need_user: bool, public_without_credentials: bool) -> Principal:
     try:
         if public_without_credentials and authorization is None and x_api_key is None:
-            principal = Principal("anonymous", client_ip(request))
+            principal = Principal("anonymous", client_ip(request, settings))
         else:
             principal = _authenticate(request, x_api_key, authorization, settings)
             if need_user and principal.kind != "user":
                 raise ApiError(401, "unauthorized", "Sign-in required", headers=_challenge())
     except ApiError as exc:
         request.state.auth_error = exc.code
-        if not auth_failure_allowed(client_ip(request), settings.auth_fail_limit):
+        if not auth_failure_allowed(client_ip(request, settings), settings.auth_fail_limit):
             raise ApiError(429, "rate_limited", "Too many failed authentication attempts",
                            headers={"Retry-After": "60"}) from None
         raise

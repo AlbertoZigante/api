@@ -7,6 +7,8 @@ import uuid
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from .clientip import resolve_client_ip
+from .config import get_settings
 from .errors import error_body
 from .logs import log_event
 from .rules import RULES_VERSION
@@ -121,11 +123,14 @@ class AccessLogMiddleware:
         finally:
             state = scope.get("state", {})
             principal = state.get("principal")
-            client = scope.get("client")
+            peer = scope.get("client")
+            forwarded = next(
+                (v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"x-forwarded-for"), None)
+            client = resolve_client_ip(peer[0] if peer else None, forwarded, get_settings().trusted_proxy_hops)
             log_event(
                 "request",
                 logging.ERROR if status >= 500 else logging.WARNING if status in (401, 429) else logging.INFO,
                 requestId=request_id, method=scope["method"], path=scope["path"], status=status,
-                ms=round((time.perf_counter() - started) * 1000, 1), client=client[0] if client else None,
+                ms=round((time.perf_counter() - started) * 1000, 1), client=client,
                 caller=principal.label if principal else None, authError=state.get("auth_error"),
             )
