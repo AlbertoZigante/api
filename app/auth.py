@@ -235,6 +235,9 @@ def require_auth(
 ) -> Principal:
     """Router-level dependency of every SERVICE route (BOM, nesting, joints, hardware plan, assembly). Stores the
     principal on the request (limits + logs read it). With USER_AUTH_REQUIRED the caller must be a signed-in USER."""
+    done = getattr(request.state, "principal", None)
+    if done is not None and getattr(request.state, "preflight", False):
+        return done  # app/preflight.py authenticated this request before reading its body
     return _gate(request, x_api_key, authorization, settings, need_user=settings.user_auth_required,
                  public_without_credentials=False)
 

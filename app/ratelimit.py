@@ -105,10 +105,14 @@ def _caller(request: Request, settings: Settings) -> str:
 
 
 def rate_limit(request: Request, settings: Settings = Depends(get_settings)) -> None:
+    if getattr(request.state, "preflight", False):
+        return  # already counted by app/preflight.py
     _hit(settings.rate_limit, "api", _caller(request, settings), "Too many requests; slow down")
 
 
 def rate_limit_heavy(request: Request, settings: Settings = Depends(get_settings)) -> None:
+    if getattr(request.state, "preflight", False):
+        return
     _hit(settings.rate_limit_heavy, "heavy", _caller(request, settings), "Too many nesting requests; slow down")
 
 

@@ -47,6 +47,15 @@ class Settings(BaseSettings):
     jwt_roles_claim: str = "roles"  # list of role names, or one string
     revocation_store: str = "memory"  # "memory" (one process) | "redis://..." (shared, restart-proof)
 
+    # DENIAL OF SERVICE (app/preflight.py, app/concurrency.py FairAdmission, app/resultcache.py)
+    # a design body must arrive within this (408 request_timeout): no trickling clients
+    body_read_timeout_s: float = 15.0
+    nesting_per_user: int = 1  # simultaneous nestings one user may have running (0 = no cap)
+    nesting_per_ip: int = 3  # ... and one client IP (0 = no cap): many accounts from one place
+    nesting_queue_wait_s: float = 1.0  # wait this long for a free slot before 503 busy (absorbs short bursts)
+    nesting_cache_entries: int = 64  # identical nesting requests are answered from memory (0 = off)
+    nesting_cache_ttl_s: float = 600.0
+
     # Rate limits (slowapi / limits syntax: "60/minute", "5/second"). Keyed by user, API key or IP.
     rate_limit: str = "60/minute"  # all /v1 calls of one caller together
     rate_limit_heavy: str = "10/minute"  # /v1/nesting on top of the above

@@ -28,6 +28,12 @@ os.environ["NESTING_EXECUTOR"] = "thread"  # worker processes are covered by tes
 os.environ["RATE_LIMIT"] = "100000/minute"
 os.environ["RATE_LIMIT_HEAVY"] = "100000/minute"
 os.environ["AUTH_FAIL_LIMIT"] = "100000/minute"
+# identical nesting requests would be answered from the result cache and an exhausted slot would be waited for: the
+# tests of the limits want neither (tests/test_dos_hardening.py switches them on where they are the subject)
+os.environ["NESTING_CACHE_ENTRIES"] = "0"
+os.environ["NESTING_QUEUE_WAIT_S"] = "0"
+os.environ["NESTING_PER_USER"] = "0"
+os.environ["NESTING_PER_IP"] = "0"
 
 from app.catalog.loader import load_materials  # noqa: E402
 from app.main import app  # noqa: E402

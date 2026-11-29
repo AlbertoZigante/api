@@ -13,7 +13,7 @@ $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $py = if (Test-Path "$root\.venv\Scripts\python.exe") { "$root\.venv\Scripts\python.exe" } else { "python" }
 $started = @()   # process ids to stop at the end (whole trees: the venv python.exe is a launcher)
 $dockerStarted = $false
-function Stop-Tree($id) { & taskkill /T /F /PID $id 2>$null | Out-Null }
+function Stop-Tree($id) { cmd /c "taskkill /T /F /PID $id >nul 2>&1" }   # cmd swallows the "process not found" noise
 try {
     $uri = "memory://"
     if ($Storage -eq "redis") {

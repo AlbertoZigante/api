@@ -3259,6 +3259,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -3287,7 +3297,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -3378,6 +3388,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -3406,7 +3426,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -3504,6 +3524,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -3532,7 +3562,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "501": {
             "description": "Not implemented yet (contract only)"
@@ -3588,6 +3618,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -3616,7 +3656,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -3679,6 +3719,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -3707,7 +3757,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -3787,6 +3837,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -3815,7 +3875,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -3902,6 +3962,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -3930,7 +4000,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -4028,6 +4098,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -4056,7 +4136,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -4150,6 +4230,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -4178,7 +4268,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -4276,6 +4366,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -4304,7 +4404,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "501": {
             "description": "Not implemented yet (contract only)"
@@ -4405,6 +4505,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -4433,7 +4543,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "501": {
             "description": "Not implemented yet (contract only)"
@@ -4533,6 +4643,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -4561,7 +4681,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {
@@ -4614,6 +4734,16 @@
             },
             "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "code=request_timeout (the body arrived too slowly)"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -4642,7 +4772,7 @@
                 }
               }
             },
-            "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"
+            "description": "code=rate_limited | code=quota_exceeded | code=concurrent_limit (wait Retry-After seconds)"
           },
           "503": {
             "content": {

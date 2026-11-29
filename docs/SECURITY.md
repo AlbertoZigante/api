@@ -91,3 +91,26 @@ Authentication says WHO; this section says WHAT they may do and lets the server 
   force it now. A real service can also be looked up per request instead: replace `entitlement_for`.
 - **Real identity service later**: set `JWT_PLAN_CLAIM` / `JWT_ROLES_CLAIM` to where it puts them. Nothing else changes.
 - Proof: `python scripts/check_authz.py --api URL`; tests `tests/test_entitlements.py`.
+
+
+## Checks before the body, fair nesting
+
+**Before the body (`app/preflight.py`).** FastAPI reads and JSON-decodes a request body before it runs the route's dependencies.
+Measured on the old code: malformed JSON without credentials answered 422 (not 401), and a 1.9 MB body cost 5-12x a tiny one.
+For the POST routes that carry a design, a middleware now does, from the headers alone: authenticate, rate-limit, plan and
+quota. A refusal is answered without reading the body. Then the body must arrive within `BODY_READ_TIMEOUT_S` (408
+`request_timeout`), so a client that trickles bytes cannot hold a connection. The route dependencies stay as a second line and
+skip what the middleware already counted. Side effect: a client uploading a very large body to a refusing server may see the
+connection closed instead of the 401 (normal designs are far smaller than the socket buffer and get the 401).
+
+**Fair nesting (`app/concurrency.py FairAdmission`, `app/resultcache.py`).** Per instance, on top of `MAX_CONCURRENT_NESTINGS`:
+`NESTING_PER_USER` (429 `concurrent_limit`), `NESTING_PER_IP` (many accounts from one place), a per-plan slot share
+(`nesting_slots`, so free accounts together cannot take the slots paid users need), and a short wait (`NESTING_QUEUE_WAIT_S`)
+instead of an instant 503. An identical nesting is answered from a small LRU cache without taking a slot. What this does NOT
+stop: many accounts from many networks that each stay within their share. That needs friction where accounts are created
+(email verification, CAPTCHA, invitation) in the identity service, and more instances: it cannot be solved inside this API.
+Another known limit: the hard timeout kills the whole worker pool, so a job that ignores its deadline fails the nestings that
+run at that moment (they get 503 `busy` and retry).
+
+**Proof.** `python scripts/check_dos.py --api URL` (5 checks; the old code fails all 5), tests `tests/test_dos_hardening.py`.
+`scripts/loadtest.py` switches the cache and the per-user / per-IP caps off to keep measuring the worker pool.

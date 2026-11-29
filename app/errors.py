@@ -33,9 +33,11 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     },
     403: {"model": ErrorBody,
           "description": "code=plan_required (the plan lacks this feature) | code=forbidden (needs a role)"},
+    408: {"model": ErrorBody, "description": "code=request_timeout (the body arrived too slowly)"},
     413: {"model": ErrorBody, "description": "code=payload_too_large"},
     422: {"model": ErrorBody, "description": "code=validation_error"},
-    429: {"model": ErrorBody, "description": "code=rate_limited | code=quota_exceeded (wait Retry-After seconds)"},
+    429: {"model": ErrorBody, "description": ("code=rate_limited | code=quota_exceeded | code=concurrent_limit"
+                        " (wait Retry-After seconds)")},
     503: {"model": ErrorBody, "description": "code=auth_unavailable (cannot verify the session; retry shortly)"},
 }
 

@@ -119,6 +119,8 @@ def main() -> int:
         port = free_port()
         url = f"http://127.0.0.1:{port}"
         env = {**os.environ, "RATE_LIMIT": "1000000/minute", "RATE_LIMIT_HEAVY": "1000000/minute", "API_KEYS": "",
+               # this test measures the WORKER POOL under saturation: no result cache, no per-user / per-IP cap
+               "NESTING_CACHE_ENTRIES": "0", "NESTING_PER_USER": "0", "NESTING_PER_IP": "0",
                "ENV": "development"}
         server = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port), "--log-level",
                                    "warning"], cwd=ROOT, env=env)

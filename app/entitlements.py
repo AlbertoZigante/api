@@ -35,11 +35,13 @@ class Plan:
     name: str
     features: frozenset[str]
     quotas: dict[str, str]  # feature -> "N/day" (absent = unlimited, still subject to the rate limit)
+    # max nestings the users of this plan may run AT THE SAME TIME on one instance, all together
+    nesting_slots: int | None = None
 
 
 # Placeholders for local testing: the real numbers are a business decision (edit here or set PLANS_FILE).
 DEFAULT_PLANS: dict[str, Plan] = {
-    "free": Plan("free", frozenset(FEATURES), {"nesting": "5/day", "assembly": "10/day", "hardware_plan": "20/day"}),
+    "free": Plan("free", frozenset(FEATURES), {"nesting": "5/day", "assembly": "10/day", "hardware_plan": "20/day"}, 2),
     "pro": Plan("pro", frozenset(FEATURES), {}),
 }
 
@@ -56,7 +58,10 @@ def _parse_plans(raw: dict) -> dict[str, Plan]:
             if feature not in features:
                 raise ValueError(f"plan {name!r}: quota for {feature!r}, which the plan does not include")
             parse(spec)  # raises on a bad "N/day" string
-        plans[name] = Plan(name, frozenset(features), quotas)
+        slots = body.get("nesting_slots")
+        if slots is not None and (not isinstance(slots, int) or isinstance(slots, bool) or slots < 1):
+            raise ValueError(f"plan {name!r}: nesting_slots must be a positive integer")
+        plans[name] = Plan(name, frozenset(features), quotas, slots)
     return plans
 
 
@@ -103,6 +108,23 @@ def _principal(request: Request) -> Principal:
     return principal
 
 
+PATH_FEATURE = {"/v1/bom": "bom", "/v1/joints": "joints", "/v1/hardware-plan": "hardware_plan",
+                "/v1/assembly": "assembly", "/v1/nesting": "nesting"}
+
+
+def check_feature(request: Request, settings: Settings, feature: str) -> None:
+    """The plan must include `feature` and its daily quota must have room (a no-op while entitlements are off)."""
+    if not settings.entitlements_enabled:
+        return
+    principal = _principal(request)
+    ent = entitlement_for(principal, settings)
+    if feature not in ent.plan.features:
+        raise ApiError(403, "plan_required", f"Your plan ({ent.plan.name}) does not include {feature}")
+    spec = ent.plan.quotas.get(feature)
+    if spec:
+        quota_hit(spec, feature, principal.label)
+
+
 def require_feature(feature: str):
     """Route dependency (after require_auth + rate_limit): the plan must include `feature`, and the daily quota must
     have room. A request counts against the quota when it is accepted for processing (also if it then fails
@@ -110,15 +132,9 @@ def require_feature(feature: str):
     assert feature in FEATURES, feature
 
     def dependency(request: Request, settings: Settings = Depends(get_settings)) -> None:
-        if not settings.entitlements_enabled:
-            return
-        principal = _principal(request)
-        ent = entitlement_for(principal, settings)
-        if feature not in ent.plan.features:
-            raise ApiError(403, "plan_required", f"Your plan ({ent.plan.name}) does not include {feature}")
-        spec = ent.plan.quotas.get(feature)
-        if spec:
-            quota_hit(spec, feature, principal.label)
+        if getattr(request.state, "preflight", False):
+            return  # app/preflight.py already did this, from the headers, before the body was read
+        check_feature(request, settings, feature)
 
     return dependency
 
