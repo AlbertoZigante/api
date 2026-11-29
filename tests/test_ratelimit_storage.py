@@ -26,7 +26,7 @@ def test_storage_failure_degrades_to_per_process_counting_not_500_not_open(clien
 
     monkeypatch.setattr(ratelimit.limiter.limiter, "hit", boom)
     monkeypatch.setattr(ratelimit.limiter.limiter, "get_window_stats", boom)
-    monkeypatch.setattr(ratelimit, "_last_warning", 0.0)
+    monkeypatch.setattr(ratelimit, "_last_warning", float("-inf"))
     with caplog.at_level("WARNING"):
         codes = [client.post("/v1/bom", json={"panels": []}).status_code for _ in range(5)]
     assert codes == [200, 200, 200, 429, 429]  # still limiting

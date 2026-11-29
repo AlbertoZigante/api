@@ -8,6 +8,13 @@ from app.config import Settings
 # The tests never read a developer's .env (it holds local sign-in, plans, limits...): they run on defaults plus the
 # variables set below.
 Settings.model_config["env_file"] = None
+# ... nor the variables of the SHELL. `$env:USER_AUTH_REQUIRED = "true"` in PowerShell (or a leftover from a demo script)
+# lasts for the whole session and, being an environment variable, beats every default: the suite then fails by the
+# hundred (401s everywhere). Remove every variable that is a setting of the app before anything is imported; the few the
+# tests need are set below.
+for _name in list(os.environ):
+    if _name.lower() in Settings.model_fields:
+        del os.environ[_name]
 
 # Tests must NOT depend on a developer's local .env: an API_KEYS there would turn auth on and every
 # request would answer 401. Env vars beat .env in pydantic-settings, so force auth OFF before the app

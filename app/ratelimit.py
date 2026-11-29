@@ -34,7 +34,7 @@ limiter = Limiter(key_func=lambda request: "n/a", strategy="moving-window",
 
 
 _fallback = MovingWindowRateLimiter(MemoryStorage())  # per-process, used only while the shared storage is failing
-_last_warning = 0.0
+_last_warning = float("-inf")  # time.monotonic() can be small on a freshly booted machine / container
 
 
 def _item(spec: str) -> RateLimitItem:
