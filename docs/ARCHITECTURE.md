@@ -15,19 +15,22 @@ in that file's header and in `docs/HARDWARE.md`.
 
 ## Endpoints
 `GET /health`, `GET /v1/version` (open) · `GET /v1/catalog/materials` · `POST /v1/bom` · `POST /v1/nesting` · `POST /v1/joints` ·
-`POST /v1/hardware-plan` · `POST /v1/assembly`. Auth, limits, errors: `docs/SECURITY.md`. Contract: `openapi.json` (+ the modeller's `schema.d.ts`).
+`POST /v1/hardware-plan` · `POST /v1/assembly` · `GET /v1/auth/config` · `POST /v1/auth/login` (dev) · `GET /v1/auth/me` · `POST /v1/auth/logout` ·
+`POST /v1/admin/users/{sub}/revoke`. Auth, plans, quotas, limits, errors: `docs/SECURITY.md`. Contract: `openapi.json` (+ the modeller's `schema.d.ts`).
 
 ## Code layout
 ```
 app/
-  main.py config.py auth.py ratelimit.py logs.py middleware.py errors.py deps.py concurrency.py nesting_runner.py
+  main.py config.py middleware.py preflight.py errors.py logs.py deps.py clientip.py     app factory + cross-cutting
+  auth.py identity.py entitlements.py revocation.py ratelimit.py                          who, what, sessions, limits
+  concurrency.py nesting_runner.py resultcache.py                                         nesting admission, workers, cache
   schemas/      Pydantic models = the contract (panels in; bom, nesting, joints, hardware, assembly out)
   routers/      thin: validate -> call a service -> return
   services/     pure logic, no FastAPI: bom, nesting, resolve, geometry, joints, hardware (plan)
   rules/        data-driven rule layers: hardware.py (catalogs + selectors), assembly/ (roles, clusters, scoring,
                 stages, emitter, human wording, ergonomics), collation.py, js.py (JS semantics the ports reproduce)
   catalog/      materials data
-tests/          see below            scripts/   export_openapi, export_steps_fixtures, update_golden, loadtest, issue_token
+tests/          see below            scripts/   export_openapi, export_steps_fixtures, update_golden, issue_token, loadtest, bench_nesting, check_authz, check_dos, check_limits, dev/
 docs/           one page per layer: RESOLVER JOINTS HARDWARE ASSEMBLY NESTING SECURITY MIGRATION
 ```
 
@@ -38,9 +41,9 @@ docs/           one page per layer: RESOLVER JOINTS HARDWARE ASSEMBLY NESTING SE
 | frozen JS corpus, 703 designs | `tests/golden/corpus.jsonl.gz`, `test_golden_corpus.py` | the same, at fuzz scale (every joint tolerance, hardware boundary, plinth / drawer / door variant) |
 | unit + invariants | `test_*_unit.py`, `test_assembly_structured.py` | rules at their boundaries, step order, prose <-> structured wording, determinism, trust boundary |
 | contract | `test_contract.py`, `test_openapi_snapshot.py`, modeller `api:types:check` | request / response shapes, error envelope |
-| security | `test_auth.py`, `test_rate_limit.py` | JWT / API key / limits / logs |
-| runtime | `test_nesting_runner.py`, `scripts/loadtest.py` | worker processes, timeouts, health under load |
-| browser | modeller `tests/e2e/smoke.mjs` | the real app in Chromium against the real API |
+| security | `test_auth.py`, `test_user_auth.py`, `test_entitlements.py`, `test_rate_limit.py`, `test_ratelimit_storage.py`, `test_client_ip.py` | JWT / API key / sign-in / plans, quotas, roles / revocation / limits / client IP |
+| runtime | `test_nesting_runner.py`, `test_nesting_limits.py`, `test_dos_hardening.py`, `scripts/loadtest.py`, `scripts/check_dos.py` | worker processes, timeouts, fair admission, result cache, health under load |
+| browser | modeller `tests/e2e/smoke.mjs`, `tests/auth.integration.test.mjs` | the real app in Chromium against the real API; sign-in flow |
 
 ## Changing a rule (checklist)
 1. Change `app/rules/*` or `app/services/*`, with a unit test for the new behaviour.
